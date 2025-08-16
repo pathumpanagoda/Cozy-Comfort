@@ -29,7 +29,9 @@ import {
   Select,
   MenuItem,
   Tabs,
-  Tab
+  Tab,
+  InputAdornment,
+  Skeleton
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -99,6 +101,11 @@ const ManufacturerDashboard: React.FC = () => {
     blanketId: 0,
     quantity: 0
   });
+  // UI/UX enhancements state
+  const [productSearch, setProductSearch] = useState('');
+  const [productMaterial, setProductMaterial] = useState<string>('All');
+  const [sortBy, setSortBy] = useState<'model' | 'stockQuantity' | 'productionCapacity' | 'price'>('model');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({
     open: false,
     message: '',
@@ -123,6 +130,18 @@ const ManufacturerDashboard: React.FC = () => {
         {value === index && <Box sx={{ pt: 2 }}>{children}</Box>}
       </div>
     );
+  };
+
+  // Utils
+  const formatCurrency = (n: number) => `Rs ${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const handleSort = (key: 'model' | 'stockQuantity' | 'productionCapacity' | 'price') => {
+    if (sortBy === key) {
+      setSortDirection(prev => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(key);
+      setSortDirection('asc');
+    }
   };
 
   const validateForm = (): boolean => {
@@ -323,8 +342,33 @@ const ManufacturerDashboard: React.FC = () => {
 
   if (loading) {
     return (
-      <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
-        <Typography>Loading blankets...</Typography>
+      <Box sx={{ p: 3 }}>
+        <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
+          <Skeleton variant="text" width={240} height={40} />
+          <Box display="flex" gap={2}>
+            <Skeleton variant="rectangular" width={220} height={36} />
+            <Skeleton variant="rectangular" width={140} height={36} />
+            <Skeleton variant="rectangular" width={140} height={36} />
+          </Box>
+        </Box>
+        <Grid container spacing={3} sx={{ mb: 3 }}>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Grid item xs={12} md={3} key={i}>
+              <Card>
+                <CardContent>
+                  <Skeleton variant="text" width={120} />
+                  <Skeleton variant="text" width={80} height={40} />
+                </CardContent>
+              </Card>
+            </Grid>
+          ))}
+        </Grid>
+        <Card>
+          <CardContent>
+            <Skeleton variant="rectangular" height={42} sx={{ mb: 2 }} />
+            <Skeleton variant="rectangular" height={320} />
+          </CardContent>
+        </Card>
       </Box>
     );
   }
@@ -407,7 +451,7 @@ const ManufacturerDashboard: React.FC = () => {
                 Total Value
               </Typography>
               <Typography variant="h4">
-                Rs {blankets.reduce((sum, blanket) => sum + (blanket.price * blanket.stockQuantity), 0).toFixed(2)}
+                {formatCurrency(blankets.reduce((sum, blanket) => sum + (blanket.price * blanket.stockQuantity), 0))}
               </Typography>
             </CardContent>
           </Card>
@@ -419,28 +463,67 @@ const ManufacturerDashboard: React.FC = () => {
         <Tab label="ORDER MANAGEMENT" />
       </Tabs>
       <TabPanel value={tabValue} index={0}>
+        {/* Product controls */}
+        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
+          <TextField
+            size="small"
+            label="Search products"
+            value={productSearch}
+            onChange={(e) => setProductSearch(e.target.value)}
+            sx={{ minWidth: 220 }}
+          />
+          <FormControl size="small" sx={{ minWidth: 160 }}>
+            <InputLabel>Material</InputLabel>
+            <Select
+              value={productMaterial}
+              label="Material"
+              onChange={(e) => setProductMaterial(e.target.value)}
+            >
+              <MenuItem value="All">All</MenuItem>
+              <MenuItem value="Wool">Wool</MenuItem>
+              <MenuItem value="Cashmere">Cashmere</MenuItem>
+              <MenuItem value="Cotton">Cotton</MenuItem>
+              <MenuItem value="Fleece">Fleece</MenuItem>
+              <MenuItem value="Silk">Silk</MenuItem>
+            </Select>
+          </FormControl>
+        </Box>
         {/* Product Table only */}
-        <Paper sx={{ width: '100%', overflow: 'hidden' }}>
-          <TableContainer>
-            <Table>
+        <Paper sx={{ width: '100%', overflow: 'auto' }}>
+          <TableContainer sx={{ maxHeight: 520 }}>
+            <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
-                  <TableCell>Model</TableCell>
+                  <TableCell onClick={() => handleSort('model')} sx={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>Model {sortBy==='model' ? (sortDirection==='asc' ? '▲' : '▼') : ''}</TableCell>
                   <TableCell>Material</TableCell>
-                  <TableCell>Stock</TableCell>
-                  <TableCell>Production Capacity</TableCell>
-                  <TableCell>Price</TableCell>
+                  <TableCell onClick={() => handleSort('stockQuantity')} sx={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>Stock {sortBy==='stockQuantity' ? (sortDirection==='asc' ? '▲' : '▼') : ''}</TableCell>
+                  <TableCell onClick={() => handleSort('productionCapacity')} sx={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>Production Capacity {sortBy==='productionCapacity' ? (sortDirection==='asc' ? '▲' : '▼') : ''}</TableCell>
+                  <TableCell onClick={() => handleSort('price')} sx={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>Price {sortBy==='price' ? (sortDirection==='asc' ? '▲' : '▼') : ''}</TableCell>
                   <TableCell>Stock Status</TableCell>
                   <TableCell>Capacity Status</TableCell>
                   <TableCell>Actions</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {blankets.map((blanket) => {
+                {blankets
+                  .filter(b =>
+                    (!productSearch || b.model.toLowerCase().includes(productSearch.toLowerCase()) || b.description.toLowerCase().includes(productSearch.toLowerCase())) &&
+                    (productMaterial === 'All' || b.material === productMaterial)
+                  )
+                  .sort((a, b) => {
+                    const dir = sortDirection === 'asc' ? 1 : -1;
+                    switch (sortBy) {
+                      case 'stockQuantity': return (a.stockQuantity - b.stockQuantity) * dir;
+                      case 'productionCapacity': return (a.productionCapacity - b.productionCapacity) * dir;
+                      case 'price': return (a.price - b.price) * dir;
+                      default: return a.model.localeCompare(b.model) * dir;
+                    }
+                  })
+                  .map((blanket) => {
                   const stockStatus = getStockStatus(blanket.stockQuantity);
                   const capacityStatus = getCapacityStatus(blanket.productionCapacity);
                   return (
-                    <TableRow key={blanket.id}>
+                    <TableRow key={blanket.id} hover>
                       <TableCell>
                         <Typography variant="subtitle2">{blanket.model}</Typography>
                         <Typography variant="caption" color="textSecondary">
@@ -482,7 +565,7 @@ const ManufacturerDashboard: React.FC = () => {
                           </Tooltip>
                         </Box>
                       </TableCell>
-                      <TableCell>Rs {blanket.price}</TableCell>
+                      <TableCell>{formatCurrency(blanket.price)}</TableCell>
                       <TableCell>
                         <Chip
                           label={stockStatus.label}
@@ -649,6 +732,9 @@ const ManufacturerDashboard: React.FC = () => {
                   error={!!formErrors.price}
                   helperText={formErrors.price}
                   inputProps={{ min: 0.01, step: 0.01, max: 999999 }}
+                  InputProps={{
+                    startAdornment: <InputAdornment position="start">Rs</InputAdornment>
+                  }}
                 />
               </Grid>
               <Grid item xs={12}>
